@@ -7,6 +7,7 @@ module.exports = {
   },
   env: {
     browser: true,
+    webextensions: true,
   },
   // https://github.com/standard/standard/blob/master/docs/RULES-en.md
   extends: ['standard', 'plugin:vue/recommended'],

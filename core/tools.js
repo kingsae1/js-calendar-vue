@@ -2,6 +2,9 @@ const path = require('path')
 const ExtractTextPlugin = require('extract-text-webpack-plugin')
 const HtmlWebpackPlugin = require('html-webpack-plugin')
 
+// manifest/vendor 청크를 공유하는 페이지 엔트리
+exports.PAGE_CHUNKS = ['tab', 'popup', 'options', 'panel', 'devtools']
+
 exports.htmlPage = (title, filename, chunks, template) => new HtmlWebpackPlugin({
   title,
   hash: true,
@@ -20,8 +23,8 @@ exports.cssLoaders = (options = {}) => {
     css: {},
     postcss: {},
     less: { loader: 'less'},
-    sass: { loader:'sass', options: { indentedSyntax: true } },
-    scss: { loader:'sass' },
+    sass: { loader:'sass', options: { implementation: require('sass'), indentedSyntax: true } },
+    scss: { loader:'sass', options: { implementation: require('sass') } },
     stylus: { loader: 'stylus' },
     styl: { loader: 'stylus' }
   }
@@ -39,7 +42,7 @@ exports.cssLoaders = (options = {}) => {
       })
     }
     if (options.extract) {
-      loaders[key] = ExtractTextPlugin.extract({ use: loader, fallback: 'vue-style-loader' })
+      loaders[key] = ExtractTextPlugin.extract({ use: loader, fallback: 'vue-style-loader', publicPath: '../' })
     } else {
       loaders[key] = ['vue-style-loader'].concat(loader)
     }
@@ -57,4 +60,20 @@ exports.styleLoaders = function (options) {
     })
   }
   return output
+}
+
+// src/manifest.js 를 build/manifest.json 으로 출력한다 (watch 모드에서 manifest.js 변경도 반영).
+exports.ManifestPlugin = class ManifestPlugin {
+  constructor(manifestPath) {
+    this.manifestPath = manifestPath
+  }
+  apply(compiler) {
+    compiler.plugin('emit', (comp, done) => {
+      delete require.cache[require.resolve(this.manifestPath)]
+      const source = JSON.stringify(require(this.manifestPath), null, 2)
+      comp.fileDependencies.push(this.manifestPath)
+      comp.assets['manifest.json'] = { source: () => source, size: () => source.length }
+      done()
+    })
+  }
 }

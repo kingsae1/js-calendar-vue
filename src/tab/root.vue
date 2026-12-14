@@ -10,7 +10,7 @@ export default {
   methods: {},
 };
 </script>
-<style>
+<style scoped>
 div {
   color: blue;
 }

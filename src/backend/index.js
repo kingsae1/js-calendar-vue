@@ -1,28 +1,51 @@
-/* eslint-disable no-console */
-console.log('background !!!!!!', window.chrome)
+// MV3 서비스 워커: window / DOM / URL.createObjectURL 을 사용할 수 없다.
+const ALLOWED_PROTOCOLS = ['https:', 'data:']
 
-function downloadFile(options) {
-  if (!options.url) {
-    var blob = new Blob([options.content], {
-      type: 'text/plaincharset=UTF-8',
-    })
-    options.url = window.URL.createObjectURL(blob)
+function isSafeUrl(url) {
+  try {
+    return ALLOWED_PROTOCOLS.includes(new URL(url).protocol)
+  } catch (e) {
+    return false
   }
-  window.chrome.downloads.download({
-    url: options.url,
-    filename: options.filename,
+}
+
+// 파일명에서 경로 탐색 문자(../, 절대경로 등)를 제거한다.
+function sanitizeFilename(filename) {
+  return String(filename || 'download')
+    .replace(/[\\/]+/g, '_')
+    .replace(/^\.+/, '')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[<>:"|?*\x00-\x1f]/g, '_') || 'download'
+}
+
+export function downloadFile(options = {}) {
+  const url = options.url ||
+    'data:text/plain;charset=utf-8,' + encodeURIComponent(options.content || '')
+  if (!isSafeUrl(url)) {
+    return Promise.reject(new Error('Blocked download from insecure or unsupported URL'))
+  }
+  return chrome.downloads.download({
+    url,
+    filename: sanitizeFilename(options.filename),
+    saveAs: true,
   })
 }
 
-downloadFile({
-  filename: '1.jpg',
-  url: 'http://wallpaperswide.com/download/demon_5-wallpaper-1440x900.jpg',
+// 확장 페이지(popup, options, app)에서 온 요청만 처리한다.
+// 콘텐츠 스크립트는 sender.url 이 웹 페이지 주소이므로 거부된다.
+function isExtensionPage(sender) {
+  return sender.id === chrome.runtime.id &&
+    typeof sender.url === 'string' &&
+    sender.url.startsWith(chrome.runtime.getURL(''))
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (!isExtensionPage(sender)) return false
+  if (message && message.type === 'download') {
+    downloadFile(message.payload)
+      .then(downloadId => sendResponse({ ok: true, downloadId }))
+      .catch(err => sendResponse({ ok: false, error: err.message }))
+    return true
+  }
+  return false
 })
-// try {
-//     chrome.downloads.download({
-//         url: "http://wallpaperswide.com/download/demon_5-wallpaper-1440x900.jpg",
-//         filename: "download/1.jpg" // Optional
-//     })
-// } catch(e) {
-//     console.error('AA')
-// }
