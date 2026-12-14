@@ -1,2 +1,1 @@
-/* eslint-disable no-console */
-console.log('content-script!')
+// 페이지 컨텍스트에서 실행되는 스크립트 (웹 페이지가 내용을 볼 수 있음)

@@ -1,8 +1,6 @@
 const path = require('path');
 const webpack = require('webpack');
-const ChromeReloadPlugin = require('wcer');
-const ChromeExtensionReloader = require('webpack-chrome-extension-reloader');
-const { cssLoaders, htmlPage } = require('./tools');
+const { cssLoaders, htmlPage, ManifestPlugin } = require('./tools');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
 
 let resolve = dir => path.join(__dirname, '..', 'src', dir);
@@ -27,8 +25,8 @@ module.exports = {
   resolve: {
     extensions: ['.js', '.vue', '.json'],
     alias: {
-      vue$: 'vue/dist/vue.esm.js',
-      '@': resolve('src'),
+      vue$: 'vue/dist/vue.runtime.esm.js',
+      '@': resolve(''),
     },
   },
   module: {
@@ -46,7 +44,7 @@ module.exports = {
         test: /\.vue$/,
         loader: 'vue-loader',
         options: {
-          extractCSS: true,
+          extractCSS: process.env.NODE_ENV === 'production',
           loaders: {
             ...cssLoaders(),
             js: { loader: 'babel-loader' },
@@ -91,18 +89,14 @@ module.exports = {
     ],
   },
   plugins: [
-    htmlPage('home', 'app', ['tab']),
-    htmlPage('panel', 'panel', ['panel']),
-    htmlPage('devtools', 'devtools', ['devtools']),
-    htmlPage('options', 'options', ['options']),
-    htmlPage('popup', 'popup', ['manifest', 'vendor', 'popup']),
-    htmlPage('background', 'background', ['manifest', 'vendor', 'background']),
+    htmlPage('Yellow Calendar', 'app', ['manifest', 'vendor', 'tab']),
+    htmlPage('Yellow Calendar Panel', 'panel', ['manifest', 'vendor', 'panel']),
+    htmlPage('devtools', 'devtools', ['manifest', 'vendor', 'devtools']),
+    htmlPage('Yellow Calendar Options', 'options', ['manifest', 'vendor', 'options']),
+    htmlPage('Yellow Calendar', 'popup', ['manifest', 'vendor', 'popup']),
 
     new CopyWebpackPlugin([{ from: path.join(__dirname, '..', 'static') }]),
-    new ChromeReloadPlugin({
-      port: 9090,
-      manifest: path.join(__dirname, '..', 'src', 'manifest.js'),
-    }),
+    new ManifestPlugin(path.join(__dirname, '..', 'src', 'manifest.js')),
   ],
   performance: { hints: false },
 };
